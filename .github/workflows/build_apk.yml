@@ -14,6 +14,7 @@ jobs:
           java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.24.5"
           channel: stable
       - name: Check model file exists
         run: test -f assets/model/catocare.tflite
@@ -21,8 +22,8 @@ jobs:
         run: flutter create --platforms=android --org com.catocare --project-name catocare .
       - name: Set minSdk 26
         run: |
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts || true
-          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' android/app/build.gradle || true
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' android/app/build.gradle*
+          grep -n "minSdk" android/app/build.gradle*
       - name: Relax JVM target validation
         run: echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties
       - run: flutter pub get
