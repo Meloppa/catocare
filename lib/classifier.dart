@@ -3,6 +3,9 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+const double kLowConf = 0.60; // low-confidence warning threshold
+const double kGap = 0.30; // top-2 gap warning threshold
+
 class Prediction {
   final List<String> labels;
   final List<double> probs;
@@ -12,6 +15,17 @@ class Prediction {
     final e = List.generate(labels.length, (i) => MapEntry(labels[i], probs[i]));
     e.sort((a, b) => b.value.compareTo(a.value));
     return e;
+  }
+
+  bool get lowConfidence => ranked[0].value < kLowConf;
+  bool get closeClasses => (ranked[0].value - ranked[1].value) < kGap;
+
+  List<String> get warnings {
+    final r = ranked;
+    return [
+      if (lowConfidence) 'Low confidence (below 60%). Retake the photo in better light, closer to the affected area.',
+      if (closeClasses) 'Two classes are close (gap under 30 points): ${r[0].key} and ${r[1].key}. Consider a clearer photo.',
+    ];
   }
 }
 

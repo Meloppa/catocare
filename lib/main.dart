@@ -2,13 +2,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'classifier.dart';
+import 'disease_info.dart';
+import 'report.dart';
+import 'vet.dart';
 
 const kDark = Color(0xFF2B2233);
 const kCream = Color(0xFFFFF4E2);
 const kOrange = Color(0xFFF08A24);
 const kMuted = Color(0xFF6B5E73);
-const kLowConf = 0.60; // low-confidence warning threshold
-const kGap = 0.30; // top-2 gap warning threshold
 
 void main() => runApp(const CatoCareApp());
 
@@ -62,7 +63,26 @@ class HomePage extends StatelessWidget {
             _bigButton(context, 'Take photo', Icons.photo_camera_outlined, ImageSource.camera, filled: true),
             const SizedBox(height: 12),
             _bigButton(context, 'Choose from gallery', Icons.photo_library_outlined, ImageSource.gallery, filled: false),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: kDark, minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiseaseInfoPage())),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('Disease info', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: kDark, minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => openNearbyVets(context),
+                  icon: const Icon(Icons.local_hospital_outlined),
+                  label: const Text('Nearby vet', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
             const Center(
               child: Text("Decision-support only. It does not replace a veterinarian's diagnosis.",
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: kMuted)),
@@ -165,9 +185,7 @@ class ResultPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = pred.ranked;
-    final top = r[0], second = r[1];
-    final low = top.value < kLowConf;
-    final gap = (top.value - second.value) < kGap;
+    final top = r[0];
     String pct(double v) => '${(v * 100).round()}%';
 
     Widget warn(String text) => Container(
@@ -218,8 +236,7 @@ class ResultPage extends StatelessWidget {
               ),
           ]),
         ),
-        if (low) warn('Low confidence (below 60%). Retake the photo in better light, closer to the affected area.'),
-        if (gap) warn('Two classes are close (gap under 30 points): ${top.key} and ${second.key}. Consider a clearer photo.'),
+        for (final w in pred.warnings) warn(w),
         if (loc != null)
           Container(
             margin: const EdgeInsets.only(top: 12),
@@ -231,8 +248,35 @@ class ResultPage extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
           child: Text('CatoCare is decision-support only. Please see a veterinarian for a diagnosis and treatment.', style: TextStyle(fontSize: 12.5, color: kMuted, height: 1.45)),
         ),
-        OutlinedButton(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: kOrange, foregroundColor: kDark, minimumSize: const Size.fromHeight(52)),
+          onPressed: () async {
+            try {
+              await shareReport(photo: file, pred: pred, loc: loc);
+            } catch (e) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Report failed: $e')));
+            }
+          },
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          label: const Text('Save / share report (PDF)', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: kDark, side: const BorderSide(color: kDark, width: 2), minimumSize: const Size.fromHeight(52)),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DiseaseInfoPage(highlight: top.key))),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text('About ${top.key}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: kDark, side: const BorderSide(color: kDark, width: 2), minimumSize: const Size.fromHeight(52)),
+          onPressed: () => openNearbyVets(context),
+          icon: const Icon(Icons.local_hospital_outlined),
+          label: const Text('Find nearby vet clinic', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: kDark, minimumSize: const Size.fromHeight(48)),
           onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
           child: const Text('New photo', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
