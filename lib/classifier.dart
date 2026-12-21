@@ -16,34 +16,54 @@ class Prediction {
 }
 
 class Classifier {
-  static const int size = 224;
   late final Interpreter _interp;
   late final List<String> labels;
 
   Future<void> load() async {
     _interp = await Interpreter.fromAsset('assets/model/catocare.tflite');
+    _interp.allocateTensors();
     final raw = await rootBundle.loadString('assets/model/labels.txt');
     labels = raw.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   }
 
   Future<Prediction> predict(File file) async {
-    final decoded = img.decodeImage(await file.readAsBytes());
-    if (decoded == null) throw Exception('Cannot read image');
-    final oriented = img.bakeOrientation(decoded);
-    // Resize shortest side to 224 then centre-crop (Ultralytics classify preprocessing).
-    final sq = img.copyResizeCropSquare(oriented, size: size);
-    final input = List.generate(
-      1,
-      (_) => List.generate(
-        size,
-        (y) => List.generate(size, (x) {
-          final p = sq.getPixel(x, y);
-          return [p.r / 255.0, p.g / 255.0, p.b / 255.0];
-        }),
-      ),
-    );
-    final output = List.generate(1, (_) => List.filled(labels.length, 0.0));
-    _interp.run(input, output);
-    return Prediction(labels, output[0].map((e) => e.toDouble()).toList());
+    final inT = _interp.getInputTensor(0);
+    final outT = _interp.getOutputTensor(0);
+    final inShape = inT.shape;
+    final outShape = outT.shape;
+    final info = 'in=$inShape ${inT.type} out=$outShape ${outT.type} labels=${labels.length}';
+    try {
+      final decoded = img.decodeImage(await file.readAsBytes());
+      if (decoded == null) throw Exception('Cannot read image');
+      final oriented = img.bakeOrientation(decoded);
+      final nchw = inShape.length == 4 && inShape[1] == 3;
+      final size = nchw ? inShape[2] : inShape[1];
+      final sq = img.copyResizeCropSquare(oriented, size: size);
+      final isFloat = inT.type == TensorType.float32;
+
+      num v(num c) => isFloat ? c / 255.0 : c;
+      final Object input;
+      if (nchw) {
+        input = [
+          List.generate(3, (c) => List.generate(size, (y) => List.generate(size, (x) {
+                final p = sq.getPixel(x, y);
+                return v(c == 0 ? p.r : (c == 1 ? p.g : p.b));
+              })))
+        ];
+      } else {
+        input = [
+          List.generate(size, (y) => List.generate(size, (x) {
+                final p = sq.getPixel(x, y);
+                return [v(p.r), v(p.g), v(p.b)];
+              }))
+        ];
+      }
+      final n = outShape.reduce((a, b) => a * b);
+      final output = [List<double>.filled(n, 0.0)];
+      _interp.run(input, output);
+      return Prediction(labels, output[0].map((e) => e.toDouble()).toList());
+    } catch (e) {
+      throw Exception('$e | $info');
+    }
   }
 }
