@@ -16,19 +16,9 @@ class CloudBackPainter extends CustomPainter {
       ..close();
     canvas.drawPath(big, Paint()..color = C.lavender);
 
-    final small = Path()
-      ..moveTo(w * .66, 0)
-      ..cubicTo(w * .64, h * .08, w * .80, h * .12, w * .90, h * .08)
-      ..cubicTo(w * .96, h * .06, w, h * .12, w, h * .14)
-      ..lineTo(w, 0)
-      ..close();
-    canvas.drawPath(small, Paint()..color = const Color(0xFFDDD0F0));
-
     // halo behind the cat
     final halo = Rect.fromCenter(center: Offset(w * .72, h * .68), width: w * .72, height: w * .61);
     canvas.drawOval(halo, Paint()..color = C.lavender);
-    // left hump
-    canvas.drawOval(Rect.fromLTRB(-w * .12, h * .62, w * .38, h * 1.05), Paint()..color = C.lavender);
   }
 
   @override

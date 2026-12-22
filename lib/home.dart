@@ -7,7 +7,7 @@ import 'disease_info.dart';
 import 'guide.dart';
 import 'scan.dart';
 import 'theme.dart';
-import 'vet.dart';
+import 'vet_tab.dart';
 
 typedef OpenInfo = void Function([String? highlight]);
 
@@ -34,7 +34,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: tab, children: [
-        HomeTab(onOpenInfo: _openInfo),
+        HomeTab(onOpenInfo: _openInfo, onOpenVet: () => setState(() => tab = 2)),
         InfoTab(key: ValueKey(stamp), highlight: hl),
         const VetTab(),
       ]),
@@ -64,7 +64,8 @@ class _MainShellState extends State<MainShell> {
 
 class HomeTab extends StatelessWidget {
   final OpenInfo onOpenInfo;
-  const HomeTab({super.key, required this.onOpenInfo});
+  final VoidCallback onOpenVet;
+  const HomeTab({super.key, required this.onOpenInfo, required this.onOpenVet});
 
   Future<void> _pick(BuildContext context, ImageSource src) async {
     final x = await ImagePicker().pickImage(source: src, maxWidth: 1600);
@@ -80,26 +81,32 @@ class HomeTab extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(kPad, 6, kPad, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: _BigTile(
-                  title: 'Take Photo',
-                  icon: Icons.photo_camera_outlined,
-                  dark: true,
-                  onTap: () => _pick(context, ImageSource.camera),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _BigTile(
-                  title: 'Choose from\nGallery',
-                  icon: Icons.image_outlined,
-                  dark: false,
-                  onTap: () => _pick(context, ImageSource.gallery),
-                ),
-              ),
-            ]),
+            _ActionBar(
+              title: 'Take Photo',
+              icon: Icons.photo_camera_outlined,
+              primary: true,
+              onTap: () => _pick(context, ImageSource.camera),
+            ),
+            const SizedBox(height: 10),
+            _ActionBar(
+              title: 'Choose from Gallery',
+              icon: Icons.image_outlined,
+              primary: false,
+              onTap: () => _pick(context, ImageSource.gallery),
+            ),
             const SizedBox(height: 14),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  child: _CompactCard(icon: Icons.menu_book_outlined, title: 'Disease Info', subtitle: 'Learn about cat skin diseases', onTap: () => onOpenInfo()),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _CompactCard(icon: Icons.location_on_outlined, title: 'Nearby Vet', subtitle: 'Find a vet near you', onTap: onOpenVet),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 10),
             Material(
               color: C.lavenderSoft,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: const BorderSide(color: C.line)),
@@ -168,20 +175,20 @@ class _HeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     return SizedBox(
-      height: 344 + top,
+      height: 322 + top,
       width: double.infinity,
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(painter: CloudBackPainter())),
-        Positioned(right: -4, bottom: 16, child: Image.asset('assets/images/cat_hero.png', width: 196, fit: BoxFit.contain)),
+        Positioned(right: -4, bottom: 16, child: Image.asset('assets/images/cat_hero.png', width: 176, fit: BoxFit.contain)),
         Positioned.fill(child: CustomPaint(painter: CloudFrontPainter())),
         Positioned(
           top: top + 8,
           left: kPad - 4,
-          child: Image.asset('assets/images/logo.png', height: 74, fit: BoxFit.contain),
+          child: Image.asset('assets/images/logo.png', height: 58, fit: BoxFit.contain),
         ),
         Positioned(
           left: kPad,
-          top: top + 96,
+          top: top + 88,
           width: 175,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Healthy cats,\nhappier lives', style: T.h1.copyWith(fontSize: 26)),
@@ -194,19 +201,19 @@ class _HeroSection extends StatelessWidget {
   }
 }
 
-class _BigTile extends StatelessWidget {
+class _ActionBar extends StatelessWidget {
   final String title;
   final IconData icon;
-  final bool dark;
+  final bool primary;
   final VoidCallback onTap;
-  const _BigTile({required this.title, required this.icon, required this.dark, required this.onTap});
+  const _ActionBar({required this.title, required this.icon, required this.primary, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final bg = dark ? C.deep : C.lavender;
-    final fg = dark ? C.cream : C.deep;
-    final chipBg = dark ? C.lilac : C.deep;
-    final chipFg = dark ? C.deep : C.cream;
+    final bg = primary ? C.deep : C.lavender;
+    final fg = primary ? C.cream : C.deep;
+    final chipBg = primary ? C.lilac : C.deep;
+    final chipFg = primary ? C.deep : C.cream;
     return Material(
       color: bg,
       borderRadius: BorderRadius.circular(kRadius + 2),
@@ -214,23 +221,59 @@ class _BigTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(kRadius + 2),
         onTap: onTap,
         child: SizedBox(
-          height: 98,
+          height: primary ? 68 : 56,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, color: fg, size: 26),
-              const Spacer(),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(child: Text(title, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w800, height: 1.15))),
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(color: chipBg, shape: BoxShape.circle),
-                  child: Icon(Icons.chevron_right, color: chipFg, size: 18),
-                ),
-              ]),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(children: [
+              Icon(icon, color: fg, size: primary ? 30 : 24),
+              const SizedBox(width: 14),
+              Expanded(child: Text(title, style: TextStyle(color: fg, fontSize: primary ? 19 : 16, fontWeight: FontWeight.w800))),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: chipBg, shape: BoxShape.circle),
+                child: Icon(Icons.chevron_right, color: chipFg, size: 19),
+              ),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactCard extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+  const _CompactCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: C.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: const BorderSide(color: C.line)),
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: C.lavenderSoft, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: C.purple, size: 21),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(title, style: T.title.copyWith(fontSize: 14.5)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: T.small.copyWith(fontSize: 12)),
+              ]),
+            ),
+          ]),
         ),
       ),
     );
@@ -247,7 +290,7 @@ class _ConditionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 112,
+        height: 108,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(13),
@@ -295,62 +338,6 @@ class InfoTab extends StatelessWidget {
           child: Text('The four conditions CatoCare looks for, with example photos.', style: T.small),
         ),
         Expanded(child: DiseaseInfoBody(highlight: highlight)),
-      ]),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- VET TAB
-
-class VetTab extends StatelessWidget {
-  const VetTab({super.key});
-  @override
-  Widget build(BuildContext context) {
-    Widget bullet(String t) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.check_circle_outline, color: C.purple, size: 18)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(t, style: T.body.copyWith(fontSize: 14.5))),
-          ]),
-        );
-    return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(kPad, 16, kPad, 24), children: [
-        const Text('Nearby Vet', style: T.h1),
-        const SizedBox(height: 4),
-        const Text('Find a veterinary clinic around your current location.', style: T.small),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: C.lavender, borderRadius: BorderRadius.circular(kRadius + 2)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: C.deep, borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.location_on_outlined, color: C.cream, size: 26),
-            ),
-            const SizedBox(height: 14),
-            const Text('Search in Maps', style: T.h2),
-            const SizedBox(height: 6),
-            Text('CatoCare opens your maps app and looks for veterinary clinics near you. Your location is not stored by CatoCare.', style: T.body.copyWith(fontSize: 14.5)),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () => openNearbyVets(context),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Search clinics near me'),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        CardBox(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Before you go', style: T.title),
-            bullet('Save the PDF report from the result screen and show it to the vet.'),
-            bullet('Note when the problem started and whether your cat is scratching.'),
-            bullet('Ask before visiting if the clinic accepts walk-ins.'),
-          ]),
-        ),
       ]),
     );
   }
