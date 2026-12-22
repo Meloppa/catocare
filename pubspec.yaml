@@ -26,3 +26,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/model/
+    - assets/images/
+    - assets/images/diseases/
